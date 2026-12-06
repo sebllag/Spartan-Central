@@ -1,0 +1,499 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AccountRole {
+  STUDENT
+  ADMIN
+}
+
+enum ModerationStatus {
+  VISIBLE
+  HIDDEN
+  ARCHIVED
+  DELETED
+}
+
+enum PricingType {
+  FIXED
+  HOURLY
+}
+
+enum ListingStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  ARCHIVED
+  REMOVED
+}
+
+enum ProjectRequestStatus {
+  DRAFT
+  OPEN
+  MATCHED
+  COMPLETED
+  CANCELLED
+}
+
+enum ProjectStatus {
+  DRAFT
+  OPEN
+  MATCHED
+  IN_PROGRESS
+  SUBMITTED
+  REVISION_REQUESTED
+  RESUBMITTED
+  COMPLETED
+  CANCELLED
+  DISPUTED
+}
+
+enum ConversationType {
+  DIRECT
+  PROJECT
+  SKILL_EXCHANGE
+  COLLABORATION_GROUP
+}
+
+enum SkillExchangeStatus {
+  OPEN
+  PROPOSAL_SENT
+  MATCHED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum ProposalStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum CollaborationStatus {
+  IDEA
+  RECRUITING
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum CollaborationMemberStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum InteractionType {
+  PAID_SERVICE
+  FREE_SERVICE
+  PROJECT
+  SKILL_EXCHANGE
+  COLLABORATION
+}
+
+enum ReportStatus {
+  PENDING
+  UNDER_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAYMENT_PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id              String       @id @default(cuid())
+  firstName       String
+  lastName        String
+  email           String       @unique
+  passwordHash    String
+  role            AccountRole  @default(STUDENT)
+  emailVerifiedAt DateTime?
+  profilePhotoUrl String?
+  major           String
+  classStanding   String
+  isActive        Boolean      @default(true)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  profile                Profile?
+  serviceListings        ServiceListing[]
+  portfolioItems         PortfolioItem[]
+  projectRequests        ProjectRequest[]
+  projectApplications    ProjectApplication[]
+  clientProjects         Project[]               @relation("ClientProjects")
+  freelancerProjects     Project[]               @relation("FreelancerProjects")
+  projectSubmissions     ProjectSubmission[]
+  revisionRequests       RevisionRequest[]
+  sentMessages           Message[]
+  skillExchangePosts     SkillExchangePost[]
+  skillExchangeProposals SkillExchangeProposal[]
+  ownedCollaborations    CollaborationProject[]
+  collaborationMembers   CollaborationMember[]
+  reviewsGiven           Review[]                @relation("ReviewsGiven")
+  reviewsReceived        Review[]                @relation("ReviewsReceived")
+  reportsSubmitted       Report[]
+  notifications          Notification[]
+  supportTickets         SupportTicket[]
+  clientPayments         Payment[]               @relation("ClientPayments")
+  freelancerPayments     Payment[]               @relation("FreelancerPayments")
+  adminAuditLogs         AdminAuditLog[]
+}
+
+model Profile {
+  id                 String           @id @default(cuid())
+  userId             String           @unique
+  username           String           @unique
+  bio                String           @default("")
+  skills             String[]
+  availability       String           @default("Flexible")
+  locationPreference String           @default("On-campus or Remote")
+  moderationStatus   ModerationStatus @default(VISIBLE)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String   @default("")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  serviceListings ServiceListing[]
+  projectRequests ProjectRequest[]
+}
+
+model ServiceListing {
+  id                String           @id @default(cuid())
+  ownerId           String
+  title             String
+  description       String
+  categoryId        String
+  price             Float            @default(0)
+  pricingType       PricingType      @default(FIXED)
+  isFree            Boolean          @default(false)
+  estimatedDuration String
+  deliverables      String
+  availability      String           @default("Flexible")
+  skills            String[]
+  imageUrl          String?
+  status            ListingStatus    @default(ACTIVE)
+  moderationStatus  ModerationStatus @default(VISIBLE)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  owner    User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id])
+}
+
+model PortfolioItem {
+  id          String   @id @default(cuid())
+  ownerId     String
+  title       String
+  description String
+  fileUrl     String?
+  externalUrl String?
+  createdAt   DateTime @default(now())
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+}
+
+model ProjectRequest {
+  id                       String               @id @default(cuid())
+  clientId                 String
+  title                    String
+  description              String
+  categoryId               String
+  skillsNeeded             String[]
+  budget                   Float                @default(0)
+  isPaid                   Boolean              @default(true)
+  deadline                 DateTime
+  availabilityRequirements String               @default("Flexible")
+  collaboratorsNeeded      Int                  @default(1)
+  visibility               String               @default("SJSU_ONLY")
+  attachmentUrl            String?
+  status                   ProjectRequestStatus @default(OPEN)
+  moderationStatus         ModerationStatus     @default(VISIBLE)
+  createdAt                DateTime             @default(now())
+  updatedAt                DateTime             @updatedAt
+
+  client       User                 @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  category     Category             @relation(fields: [categoryId], references: [id])
+  applications ProjectApplication[]
+  project      Project?
+}
+
+model ProjectApplication {
+  id                String         @id @default(cuid())
+  requestId         String
+  freelancerId      String
+  proposalMessage   String
+  proposedPrice     Float
+  estimatedTimeline String
+  relevantSkills    String[]
+  portfolioItemId   String?
+  attachmentUrl     String?
+  status            ProposalStatus @default(PENDING)
+  createdAt         DateTime       @default(now())
+
+  request    ProjectRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  freelancer User           @relation(fields: [freelancerId], references: [id], onDelete: Cascade)
+}
+
+model Project {
+  id           String        @id @default(cuid())
+  requestId    String        @unique
+  clientId     String
+  freelancerId String
+  status       ProjectStatus @default(MATCHED)
+  startedAt    DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  request          ProjectRequest      @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  client           User                @relation("ClientProjects", fields: [clientId], references: [id])
+  freelancer       User                @relation("FreelancerProjects", fields: [freelancerId], references: [id])
+  submissions      ProjectSubmission[]
+  revisionRequests RevisionRequest[]
+  conversations    Conversation[]
+  payments         Payment[]
+}
+
+model ProjectSubmission {
+  id            String   @id @default(cuid())
+  projectId     String
+  submittedBy   String
+  message       String
+  versionNumber Int
+  createdAt     DateTime @default(now())
+
+  project   Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  submitter User          @relation(fields: [submittedBy], references: [id])
+  files     ProjectFile[]
+}
+
+model ProjectFile {
+  id           String   @id @default(cuid())
+  submissionId String
+  fileName     String
+  fileUrl      String
+  mimeType     String
+  fileSize     Int
+  createdAt    DateTime @default(now())
+
+  submission ProjectSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+}
+
+model RevisionRequest {
+  id         String    @id @default(cuid())
+  projectId  String
+  clientId   String
+  details    String
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  client  User    @relation(fields: [clientId], references: [id])
+}
+
+model Conversation {
+  id              String           @id @default(cuid())
+  type            ConversationType
+  projectId       String?
+  skillExchangeId String?
+  collaborationId String?
+  isBlocked       Boolean          @default(false)
+  blockedBy       String?
+  createdAt       DateTime         @default(now())
+
+  project  Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  messages Message[]
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String
+  senderId       String
+  body           String
+  attachmentUrl  String?
+  attachmentName String?
+  isRead         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id])
+}
+
+model SkillExchangePost {
+  id               String              @id @default(cuid())
+  ownerId          String
+  skillOffered     String
+  skillWanted      String
+  description      String
+  availability     String
+  meetingMethod    String              @default("Campus or Video Call")
+  locationPref     String              @default("MLK Library")
+  deadline         DateTime?
+  status           SkillExchangeStatus @default(OPEN)
+  moderationStatus ModerationStatus    @default(VISIBLE)
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  owner     User                    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  proposals SkillExchangeProposal[]
+}
+
+model SkillExchangeProposal {
+  id         String         @id @default(cuid())
+  postId     String
+  proposerId String
+  message    String
+  status     ProposalStatus @default(PENDING)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  post     SkillExchangePost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  proposer User              @relation(fields: [proposerId], references: [id])
+}
+
+model CollaborationProject {
+  id                  String              @id @default(cuid())
+  ownerId             String
+  title               String
+  description         String
+  goals               String
+  skillsNeeded        String[]
+  collaboratorsNeeded Int                 @default(3)
+  deadline            DateTime?
+  status              CollaborationStatus @default(RECRUITING)
+  moderationStatus    ModerationStatus    @default(VISIBLE)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  owner   User                  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  members CollaborationMember[]
+}
+
+model CollaborationMember {
+  id        String                    @id @default(cuid())
+  projectId String
+  userId    String
+  role      String                    @default("MEMBER")
+  status    CollaborationMemberStatus @default(PENDING)
+  joinedAt  DateTime                  @default(now())
+
+  project CollaborationProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User                 @relation(fields: [userId], references: [id])
+}
+
+model Review {
+  id               String           @id @default(cuid())
+  reviewerId       String
+  revieweeId       String
+  interactionType  InteractionType
+  relatedEntityId  String
+  rating           Int
+  comment          String
+  moderationStatus ModerationStatus @default(VISIBLE)
+  createdAt        DateTime         @default(now())
+
+  reviewer User @relation("ReviewsGiven", fields: [reviewerId], references: [id])
+  reviewee User @relation("ReviewsReceived", fields: [revieweeId], references: [id])
+}
+
+model Report {
+  id          String       @id @default(cuid())
+  reporterId  String
+  contentType String
+  contentId   String
+  reason      String
+  explanation String
+  status      ReportStatus @default(PENDING)
+  adminNotes  String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  reporter User @relation(fields: [reporterId], references: [id])
+}
+
+model Notification {
+  id              String   @id @default(cuid())
+  userId          String
+  type            String
+  title           String
+  message         String
+  relatedEntityId String?
+  isRead          Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SupportTicket {
+  id            String       @id @default(cuid())
+  userId        String
+  subject       String
+  message       String
+  projectId     String?
+  attachmentUrl String?
+  status        TicketStatus @default(OPEN)
+  adminResponse String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  projectId         String
+  clientId          String
+  freelancerId      String
+  amount            Float
+  currency          String        @default("USD")
+  status            PaymentStatus @default(UNPAID)
+  simulatedMethod   String
+  providerReference String
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  project    Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  client     User    @relation("ClientPayments", fields: [clientId], references: [id])
+  freelancer User    @relation("FreelancerPayments", fields: [freelancerId], references: [id])
+}
+
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  adminId    String
+  action     String
+  targetType String
+  targetId   String
+  details    String
+  createdAt  DateTime @default(now())
+
+  admin User @relation(fields: [adminId], references: [id])
+}

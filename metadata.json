@@ -1,0 +1,6 @@
+{
+  "name": "Spartan Central",
+  "description": "SJSU-exclusive student platform for freelance services, skill exchanges, and project collaboration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
